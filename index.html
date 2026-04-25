@@ -1,0 +1,1885 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>地铁跑酷</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        #gameContainer {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #gameCanvas {
+            display: block;
+            background: linear-gradient(180deg, #87CEEB 0%, #E0F6FF 100%);
+        }
+
+        /* 游戏界面层 */
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        .ui-layer.active {
+            pointer-events: auto;
+        }
+
+        /* 开始菜单 */
+        #startMenu {
+            background: linear-gradient(135deg, rgba(0,0,0,0.8) 0%, rgba(30,60,114,0.9) 100%);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 40px;
+            text-align: center;
+            border: 2px solid #FFD700;
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.3);
+            max-width: 90%;
+            width: 400px;
+        }
+
+        #startMenu h1 {
+            font-size: 3em;
+            color: #FFD700;
+            text-shadow: 3px 3px 6px rgba(0,0,0,0.5);
+            margin-bottom: 10px;
+            animation: titleGlow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes titleGlow {
+            from { text-shadow: 3px 3px 6px rgba(0,0,0,0.5), 0 0 20px rgba(255, 215, 0, 0.5); }
+            to { text-shadow: 3px 3px 6px rgba(0,0,0,0.5), 0 0 40px rgba(255, 215, 0, 0.8); }
+        }
+
+        #startMenu .subtitle {
+            color: #AAA;
+            font-size: 1.1em;
+            margin-bottom: 30px;
+        }
+
+        .menu-btn {
+            background: linear-gradient(135deg, #FFD700 0%, #FFA500 100%);
+            border: none;
+            padding: 15px 50px;
+            font-size: 1.3em;
+            font-weight: bold;
+            color: #1a1a2e;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(255, 215, 0, 0.4);
+            margin: 10px;
+        }
+
+        .menu-btn:hover {
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 6px 25px rgba(255, 215, 0, 0.6);
+        }
+
+        .menu-btn:active {
+            transform: translateY(0) scale(0.98);
+        }
+
+        #highScoreDisplay {
+            margin-top: 20px;
+            color: #FFD700;
+            font-size: 1.1em;
+        }
+
+        /* 游戏HUD */
+        #gameHUD {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 15px;
+            display: none;
+            justify-content: space-between;
+            align-items: flex-start;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        #gameHUD.active {
+            display: flex;
+        }
+
+        .hud-left, .hud-right {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .hud-item {
+            background: rgba(0, 0, 0, 0.6);
+            padding: 8px 15px;
+            border-radius: 20px;
+            color: white;
+            font-size: 1em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            backdrop-filter: blur(5px);
+        }
+
+        .hud-item .icon {
+            font-size: 1.2em;
+        }
+
+        #pauseBtn {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.5em;
+            transition: all 0.3s ease;
+            pointer-events: auto;
+        }
+
+        #pauseBtn:hover {
+            background: rgba(255, 255, 255, 0.4);
+            transform: scale(1.1);
+        }
+
+        /* 道具状态显示 */
+        #powerupStatus {
+            position: absolute;
+            top: 80px;
+            right: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            pointer-events: none;
+        }
+
+        .powerup-active {
+            background: linear-gradient(90deg, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.5) 100%);
+            padding: 5px 10px;
+            border-radius: 10px;
+            color: white;
+            font-size: 0.9em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .powerup-bar {
+            width: 60px;
+            height: 6px;
+            background: rgba(255,255,255,0.3);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .powerup-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #FFD700, #FFA500);
+            transition: width 0.1s linear;
+        }
+
+        /* 连击显示 */
+        #comboDisplay {
+            position: absolute;
+            top: 50%;
+            right: 20px;
+            transform: translateY(-50%);
+            text-align: right;
+            pointer-events: none;
+        }
+
+        .combo-text {
+            font-size: 2em;
+            font-weight: bold;
+            color: #FFD700;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            animation: comboPop 0.3s ease-out;
+        }
+
+        @keyframes comboPop {
+            0% { transform: scale(0.5); opacity: 0; }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* 游戏结束界面 */
+        #gameOverMenu {
+            background: linear-gradient(135deg, rgba(0,0,0,0.9) 0%, rgba(30,60,114,0.95) 100%);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            text-align: center;
+            border: 2px solid #FF6B6B;
+            box-shadow: 0 0 30px rgba(255, 107, 107, 0.3);
+            max-width: 90%;
+            width: 400px;
+            display: none;
+        }
+
+        #gameOverMenu.active {
+            display: block;
+        }
+
+        #gameOverMenu h2 {
+            font-size: 2.5em;
+            color: #FF6B6B;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            margin-bottom: 20px;
+        }
+
+        .stats-container {
+            background: rgba(255,255,255,0.1);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+            color: white;
+            font-size: 1.1em;
+        }
+
+        .stat-row:last-child {
+            border-bottom: none;
+        }
+
+        .stat-row .value {
+            color: #FFD700;
+            font-weight: bold;
+        }
+
+        .new-record {
+            color: #FFD700;
+            font-size: 1.2em;
+            font-weight: bold;
+            animation: recordGlow 1s ease-in-out infinite alternate;
+            margin-bottom: 15px;
+        }
+
+        @keyframes recordGlow {
+            from { text-shadow: 0 0 10px rgba(255, 215, 0, 0.5); }
+            to { text-shadow: 0 0 20px rgba(255, 215, 0, 1); }
+        }
+
+        /* 暂停菜单 */
+        #pauseMenu {
+            background: linear-gradient(135deg, rgba(0,0,0,0.85) 0%, rgba(30,60,114,0.9) 100%);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            text-align: center;
+            border: 2px solid #4ECDC4;
+            box-shadow: 0 0 30px rgba(78, 205, 196, 0.3);
+            max-width: 90%;
+            width: 350px;
+            display: none;
+        }
+
+        #pauseMenu.active {
+            display: block;
+        }
+
+        #pauseMenu h2 {
+            font-size: 2em;
+            color: #4ECDC4;
+            margin-bottom: 20px;
+        }
+
+        /* 操作说明 */
+        .controls-info {
+            position: absolute;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.6);
+            padding: 10px 20px;
+            border-radius: 10px;
+            color: #AAA;
+            font-size: 0.85em;
+            text-align: center;
+            pointer-events: none;
+        }
+
+        /* 移动端控制提示 */
+        @media (max-width: 768px) {
+            #startMenu h1 {
+                font-size: 2.2em;
+            }
+
+            .menu-btn {
+                padding: 12px 40px;
+                font-size: 1.1em;
+            }
+
+            .hud-item {
+                font-size: 0.9em;
+                padding: 6px 12px;
+            }
+
+            #pauseBtn {
+                width: 45px;
+                height: 45px;
+                font-size: 1.3em;
+            }
+        }
+
+        /* 隐藏类 */
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+        
+        <!-- 开始菜单 -->
+        <div id="startMenu" class="ui-layer active">
+            <div>
+                <h1>🚇 地铁跑酷</h1>
+                <p class="subtitle">Subway Runner</p>
+                <button class="menu-btn" id="startBtn">开始游戏</button>
+                <div id="highScoreDisplay">🏆 最高分: <span id="menuHighScore">0</span></div>
+            </div>
+        </div>
+
+        <!-- 游戏HUD -->
+        <div id="gameHUD">
+            <div class="hud-left">
+                <div class="hud-item">
+                    <span class="icon">🏃</span>
+                    <span>距离: <span id="distanceDisplay">0</span>m</span>
+                </div>
+                <div class="hud-item">
+                    <span class="icon">⭐</span>
+                    <span>分数: <span id="scoreDisplay">0</span></span>
+                </div>
+                <div class="hud-item">
+                    <span class="icon">💰</span>
+                    <span>金币: <span id="coinDisplay">0</span></span>
+                </div>
+            </div>
+            <div class="hud-right">
+                <button id="pauseBtn">⏸️</button>
+            </div>
+        </div>
+
+        <!-- 道具状态 -->
+        <div id="powerupStatus"></div>
+
+        <!-- 连击显示 -->
+        <div id="comboDisplay"></div>
+
+        <!-- 暂停菜单 -->
+        <div id="pauseMenu" class="ui-layer">
+            <h2>⏸️ 游戏暂停</h2>
+            <button class="menu-btn" id="resumeBtn">继续游戏</button>
+            <button class="menu-btn" id="restartFromPauseBtn">重新开始</button>
+        </div>
+
+        <!-- 游戏结束菜单 -->
+        <div id="gameOverMenu" class="ui-layer">
+            <h2>💥 游戏结束</h2>
+            <div id="newRecord" class="new-record hidden">🎉 新纪录！</div>
+            <div class="stats-container">
+                <div class="stat-row">
+                    <span>🏃 距离</span>
+                    <span class="value" id="finalDistance">0m</span>
+                </div>
+                <div class="stat-row">
+                    <span>⭐ 得分</span>
+                    <span class="value" id="finalScore">0</span>
+                </div>
+                <div class="stat-row">
+                    <span>💰 金币</span>
+                    <span class="value" id="finalCoins">0</span>
+                </div>
+                <div class="stat-row">
+                    <span>🔥 最高连击</span>
+                    <span class="value" id="finalCombo">0</span>
+                </div>
+                <div class="stat-row">
+                    <span>🏆 最高分</span>
+                    <span class="value" id="finalHighScore">0</span>
+                </div>
+            </div>
+            <button class="menu-btn" id="restartBtn">重新开始</button>
+            <button class="menu-btn" id="menuBtn">返回主菜单</button>
+        </div>
+
+        <!-- 操作说明 -->
+        <div class="controls-info" id="controlsInfo">
+            💡 键盘: 方向键/WSAD移动 | 空格跳跃 | ↓滑行 | ESC暂停
+        </div>
+    </div>
+
+    <script>
+        // ==================== 游戏配置 ====================
+        const CONFIG = {
+            lanes: 3,
+            laneWidth: 120,
+            playerWidth: 50,
+            playerHeight: 80,
+            slideHeight: 40,
+            jumpHeight: 150,
+            jumpDuration: 600,
+            slideDuration: 800,
+            baseSpeed: 5,
+            maxSpeed: 15,
+            speedIncrement: 0.001,
+            obstacleSpawnInterval: 1500,
+            coinSpawnInterval: 800,
+            powerupSpawnChance: 0.05,
+            powerupDuration: 5000,
+            magnetRange: 200,
+            doubleScoreMultiplier: 2,
+            comboTimeout: 2000,
+            comboMultiplier: 0.1
+        };
+
+        // ==================== 游戏状态 ====================
+        const GameState = {
+            MENU: 'menu',
+            PLAYING: 'playing',
+            PAUSED: 'paused',
+            GAME_OVER: 'gameOver'
+        };
+
+        let canvas, ctx;
+        let gameState = GameState.MENU;
+        let lastTime = 0;
+        let deltaTime = 0;
+
+        // 游戏数据
+        let player = null;
+        let obstacles = [];
+        let coins = [];
+        let powerups = [];
+        let particles = [];
+        let background = null;
+
+        let score = 0;
+        let distance = 0;
+        let collectedCoins = 0;
+        let combo = 0;
+        let maxCombo = 0;
+        let lastCoinTime = 0;
+        let highScore = 0;
+        let gameSpeed = CONFIG.baseSpeed;
+
+        // 道具有效状态
+        let activePowerups = {
+            magnet: { active: false, timeLeft: 0 },
+            jetpack: { active: false, timeLeft: 0 },
+            invincible: { active: false, timeLeft: 0 },
+            doubleScore: { active: false, timeLeft: 0 }
+        };
+
+        // 生成计时器
+        let obstacleTimer = 0;
+        let coinTimer = 0;
+
+        // 动画相关
+        let animationFrame = 0;
+
+        // 音效系统
+        let audioContext = null;
+        let soundEnabled = true;
+
+        // ==================== 初始化 ====================
+        function init() {
+            canvas = document.getElementById('gameCanvas');
+            ctx = canvas.getContext('2d');
+            
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+            
+            loadHighScore();
+            setupInput();
+            updateMenuHighScore();
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+
+        function loadHighScore() {
+            const saved = localStorage.getItem('subwayRunnerHighScore');
+            highScore = saved ? parseInt(saved) : 0;
+        }
+
+        function saveHighScore() {
+            localStorage.setItem('subwayRunnerHighScore', highScore.toString());
+        }
+
+        function updateMenuHighScore() {
+            document.getElementById('menuHighScore').textContent = highScore;
+        }
+
+        // ==================== 输入处理 ====================
+        function setupInput() {
+            // 键盘控制
+            document.addEventListener('keydown', handleKeyDown);
+            
+            // 触摸控制
+            setupTouchControls();
+            
+            // UI按钮
+            document.getElementById('startBtn').addEventListener('click', startGame);
+            document.getElementById('pauseBtn').addEventListener('click', pauseGame);
+            document.getElementById('resumeBtn').addEventListener('click', resumeGame);
+            document.getElementById('restartBtn').addEventListener('click', startGame);
+            document.getElementById('restartFromPauseBtn').addEventListener('click', startGame);
+            document.getElementById('menuBtn').addEventListener('click', goToMenu);
+        }
+
+        function handleKeyDown(e) {
+            if (gameState === GameState.PLAYING) {
+                switch(e.code) {
+                    case 'ArrowLeft':
+                    case 'KeyA':
+                        moveLeft();
+                        e.preventDefault();
+                        break;
+                    case 'ArrowRight':
+                    case 'KeyD':
+                        moveRight();
+                        e.preventDefault();
+                        break;
+                    case 'ArrowUp':
+                    case 'KeyW':
+                    case 'Space':
+                        jump();
+                        e.preventDefault();
+                        break;
+                    case 'ArrowDown':
+                    case 'KeyS':
+                        slide();
+                        e.preventDefault();
+                        break;
+                    case 'Escape':
+                        pauseGame();
+                        break;
+                }
+            } else if (gameState === GameState.PAUSED && e.code === 'Escape') {
+                resumeGame();
+            } else if (gameState === GameState.MENU && (e.code === 'Space' || e.code === 'Enter')) {
+                startGame();
+            }
+        }
+
+        let touchStartX = 0;
+        let touchStartY = 0;
+        let touchStartTime = 0;
+
+        function setupTouchControls() {
+            canvas.addEventListener('touchstart', (e) => {
+                if (gameState === GameState.PLAYING) {
+                    touchStartX = e.touches[0].clientX;
+                    touchStartY = e.touches[0].clientY;
+                    touchStartTime = Date.now();
+                }
+                e.preventDefault();
+            }, { passive: false });
+
+            canvas.addEventListener('touchend', (e) => {
+                if (gameState === GameState.PLAYING) {
+                    const touchEndX = e.changedTouches[0].clientX;
+                    const touchEndY = e.changedTouches[0].clientY;
+                    const deltaX = touchEndX - touchStartX;
+                    const deltaY = touchEndY - touchStartY;
+                    const deltaTime = Date.now() - touchStartTime;
+
+                    if (deltaTime < 300) {
+                        const absX = Math.abs(deltaX);
+                        const absY = Math.abs(deltaY);
+
+                        if (absX > absY && absX > 30) {
+                            if (deltaX > 0) moveRight();
+                            else moveLeft();
+                        } else if (absY > absX && absY > 30) {
+                            if (deltaY > 0) slide();
+                            else jump();
+                        }
+                    }
+                }
+                e.preventDefault();
+            }, { passive: false });
+        }
+
+        // ==================== 玩家控制 ====================
+        function moveLeft() {
+            if (player && player.currentLane > 0 && !player.isSwitchingLanes) {
+                player.targetLane = player.currentLane - 1;
+                player.isSwitchingLanes = true;
+                playSound('move');
+            }
+        }
+
+        function moveRight() {
+            if (player && player.currentLane < 2 && !player.isSwitchingLanes) {
+                player.targetLane = player.currentLane + 1;
+                player.isSwitchingLanes = true;
+                playSound('move');
+            }
+        }
+
+        function jump() {
+            if (player && !player.isJumping && !player.isSliding) {
+                player.isJumping = true;
+                player.jumpStartTime = Date.now();
+                player.velocityY = -CONFIG.jumpHeight;
+                playSound('jump');
+                createParticles(player.x, player.y + player.height, 'jump');
+            }
+        }
+
+        function slide() {
+            if (player && !player.isJumping && !player.isSliding) {
+                player.isSliding = true;
+                player.slideStartTime = Date.now();
+                playSound('slide');
+            }
+        }
+
+        // ==================== 游戏状态管理 ====================
+        function startGame() {
+            gameState = GameState.PLAYING;
+            resetGame();
+            
+            document.getElementById('startMenu').classList.remove('active');
+            document.getElementById('pauseMenu').classList.remove('active');
+            document.getElementById('gameOverMenu').classList.remove('active');
+            document.getElementById('gameHUD').classList.add('active');
+        }
+
+        function resetGame() {
+            player = {
+                currentLane: 1,
+                targetLane: 1,
+                x: 0,
+                y: 0,
+                width: CONFIG.playerWidth,
+                height: CONFIG.playerHeight,
+                isJumping: false,
+                isSliding: false,
+                isSwitchingLanes: false,
+                jumpStartTime: 0,
+                slideStartTime: 0,
+                velocityY: 0,
+                animationFrame: 0
+            };
+
+            obstacles = [];
+            coins = [];
+            powerups = [];
+            particles = [];
+
+            score = 0;
+            distance = 0;
+            collectedCoins = 0;
+            combo = 0;
+            maxCombo = 0;
+            lastCoinTime = 0;
+            gameSpeed = CONFIG.baseSpeed;
+            obstacleTimer = 0;
+            coinTimer = 0;
+            animationFrame = 0;
+
+            activePowerups = {
+                magnet: { active: false, timeLeft: 0 },
+                jetpack: { active: false, timeLeft: 0 },
+                invincible: { active: false, timeLeft: 0 },
+                doubleScore: { active: false, timeLeft: 0 }
+            };
+
+            background = {
+                offset: 0,
+                buildings: generateBuildings()
+            };
+
+            updateHUD();
+        }
+
+        function generateBuildings() {
+            const buildings = [];
+            for (let i = 0; i < 10; i++) {
+                buildings.push({
+                    x: i * 150,
+                    height: 100 + Math.random() * 200,
+                    width: 80 + Math.random() * 60
+                });
+            }
+            return buildings;
+        }
+
+        function pauseGame() {
+            if (gameState === GameState.PLAYING) {
+                gameState = GameState.PAUSED;
+                document.getElementById('pauseMenu').classList.add('active');
+            }
+        }
+
+        function resumeGame() {
+            if (gameState === GameState.PAUSED) {
+                gameState = GameState.PLAYING;
+                document.getElementById('pauseMenu').classList.remove('active');
+            }
+        }
+
+        function gameOver() {
+            gameState = GameState.GAME_OVER;
+            
+            playSound('crash');
+            createParticles(player.x, player.y, 'crash');
+
+            const isNewRecord = score > highScore;
+            if (isNewRecord) {
+                highScore = score;
+                saveHighScore();
+                updateMenuHighScore();
+            }
+
+            document.getElementById('gameHUD').classList.remove('active');
+            document.getElementById('gameOverMenu').classList.add('active');
+            
+            document.getElementById('finalDistance').textContent = Math.floor(distance) + 'm';
+            document.getElementById('finalScore').textContent = Math.floor(score);
+            document.getElementById('finalCoins').textContent = collectedCoins;
+            document.getElementById('finalCombo').textContent = maxCombo;
+            document.getElementById('finalHighScore').textContent = highScore;
+            
+            document.getElementById('newRecord').classList.toggle('hidden', !isNewRecord);
+        }
+
+        function goToMenu() {
+            gameState = GameState.MENU;
+            document.getElementById('gameOverMenu').classList.remove('active');
+            document.getElementById('startMenu').classList.add('active');
+        }
+
+        // ==================== 游戏主循环 ====================
+        function gameLoop(currentTime) {
+            deltaTime = currentTime - lastTime;
+            lastTime = currentTime;
+
+            if (gameState === GameState.PLAYING) {
+                update(deltaTime);
+            }
+
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function update(dt) {
+            if (dt > 100) dt = 16;
+
+            gameSpeed = Math.min(CONFIG.maxSpeed, CONFIG.baseSpeed + distance * CONFIG.speedIncrement);
+            distance += gameSpeed * dt / 100;
+
+            const scoreMultiplier = activePowerups.doubleScore.active ? CONFIG.doubleScoreMultiplier : 1;
+            score += gameSpeed * dt / 100 * scoreMultiplier;
+
+            if (combo > 0 && Date.now() - lastCoinTime > CONFIG.comboTimeout) {
+                combo = 0;
+                document.getElementById('comboDisplay').innerHTML = '';
+            }
+
+            updatePlayer(dt);
+            updateObstacles(dt);
+            updateCoins(dt);
+            updatePowerups(dt);
+            updateActivePowerups(dt);
+            updateParticles(dt);
+            updateBackground(dt);
+            spawnObjects(dt);
+            checkCollisions();
+            updateHUD();
+            updatePowerupUI();
+
+            animationFrame++;
+        }
+
+        function updatePlayer(dt) {
+            const centerX = canvas.width / 2;
+            const laneOffset = (player.targetLane - 1) * CONFIG.laneWidth;
+            const targetX = centerX + laneOffset;
+
+            if (player.isSwitchingLanes) {
+                const diff = targetX - player.x;
+                player.x += diff * 0.15;
+                
+                if (Math.abs(diff) < 2) {
+                    player.x = targetX;
+                    player.currentLane = player.targetLane;
+                    player.isSwitchingLanes = false;
+                }
+            } else {
+                player.x = targetX;
+            }
+
+            if (player.isJumping) {
+                const elapsed = Date.now() - player.jumpStartTime;
+                const progress = elapsed / CONFIG.jumpDuration;
+
+                if (progress < 1) {
+                    const jumpProgress = Math.sin(progress * Math.PI);
+                    player.y = -jumpProgress * CONFIG.jumpHeight;
+                } else {
+                    player.isJumping = false;
+                    player.y = 0;
+                    createParticles(player.x, canvas.height - 100, 'land');
+                }
+            } else {
+                player.y = 0;
+            }
+
+            if (player.isSliding) {
+                const elapsed = Date.now() - player.slideStartTime;
+                if (elapsed > CONFIG.slideDuration) {
+                    player.isSliding = false;
+                }
+            }
+
+            player.height = player.isSliding ? CONFIG.slideHeight : CONFIG.playerHeight;
+            player.animationFrame += dt / 100;
+        }
+
+        function updateObstacles(dt) {
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                obstacles[i].z += gameSpeed * dt / 10;
+                obstacles[i].animation += dt / 1000;
+
+                if (obstacles[i].z > 1500) {
+                    obstacles.splice(i, 1);
+                }
+            }
+        }
+
+        function updateCoins(dt) {
+            for (let i = coins.length - 1; i >= 0; i--) {
+                const coin = coins[i];
+                coin.z += gameSpeed * dt / 10;
+                coin.rotation += dt / 100;
+
+                if (activePowerups.magnet.active && coin.z < CONFIG.magnetRange) {
+                    const playerLaneX = (player.currentLane - 1) * CONFIG.laneWidth;
+                    coin.lane = player.currentLane;
+                    coin.x += (playerLaneX - coin.x) * 0.1;
+                    coin.y += (0 - coin.y) * 0.1;
+                }
+
+                if (coin.z > 1500) {
+                    coins.splice(i, 1);
+                }
+            }
+        }
+
+        function updatePowerups(dt) {
+            for (let i = powerups.length - 1; i >= 0; i--) {
+                powerups[i].z += gameSpeed * dt / 10;
+                powerups[i].floatOffset += dt / 200;
+
+                if (powerups[i].z > 1500) {
+                    powerups.splice(i, 1);
+                }
+            }
+        }
+
+        function updateActivePowerups(dt) {
+            const keys = Object.keys(activePowerups);
+            keys.forEach(key => {
+                if (activePowerups[key].active) {
+                    activePowerups[key].timeLeft -= dt;
+                    if (activePowerups[key].timeLeft <= 0) {
+                        activePowerups[key].active = false;
+                        activePowerups[key].timeLeft = 0;
+                    }
+                }
+            });
+        }
+
+        function updateParticles(dt) {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt / 10;
+                p.y += p.vy * dt / 10;
+                p.vy += 0.1;
+                p.life -= dt / 1000;
+
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+        }
+
+        function updateBackground(dt) {
+            background.offset += gameSpeed * dt / 50;
+            
+            background.buildings.forEach(b => {
+                b.x -= gameSpeed * dt / 50;
+                if (b.x + b.width < 0) {
+                    b.x = canvas.width + Math.random() * 100;
+                    b.height = 100 + Math.random() * 200;
+                    b.width = 80 + Math.random() * 60;
+                }
+            });
+        }
+
+        function spawnObjects(dt) {
+            obstacleTimer += dt;
+            if (obstacleTimer >= CONFIG.obstacleSpawnInterval) {
+                spawnObstacle();
+                obstacleTimer = 0;
+            }
+
+            coinTimer += dt;
+            if (coinTimer >= CONFIG.coinSpawnInterval) {
+                spawnCoin();
+                coinTimer = 0;
+            }
+
+            if (Math.random() < CONFIG.powerupSpawnChance * dt / 1000) {
+                spawnPowerup();
+            }
+        }
+
+        function spawnObstacle() {
+            const types = ['barrier', 'train', 'tunnel', 'speedbump'];
+            const type = types[Math.floor(Math.random() * types.length)];
+            const lane = Math.floor(Math.random() * 3);
+
+            obstacles.push({
+                type: type,
+                lane: lane,
+                z: -500,
+                width: getObstacleWidth(type),
+                height: getObstacleHeight(type),
+                requiresJump: type === 'barrier' || type === 'train',
+                requiresSlide: type === 'tunnel',
+                animation: 0
+            });
+        }
+
+        function getObstacleWidth(type) {
+            switch(type) {
+                case 'train': return 100;
+                case 'tunnel': return 120;
+                default: return 80;
+            }
+        }
+
+        function getObstacleHeight(type) {
+            switch(type) {
+                case 'tunnel': return 60;
+                case 'speedbump': return 20;
+                default: return 80;
+            }
+        }
+
+        function spawnCoin() {
+            const lane = Math.floor(Math.random() * 3);
+            const count = Math.random() > 0.7 ? Math.floor(Math.random() * 3) + 2 : 1;
+
+            for (let i = 0; i < count; i++) {
+                coins.push({
+                    lane: lane,
+                    x: (lane - 1) * CONFIG.laneWidth,
+                    y: Math.random() > 0.5 ? 0 : -50 - Math.random() * 50,
+                    z: -500 - i * 100,
+                    rotation: 0,
+                    value: 1
+                });
+            }
+        }
+
+        function spawnPowerup() {
+            const types = ['magnet', 'jetpack', 'invincible', 'doubleScore'];
+            const type = types[Math.floor(Math.random() * types.length)];
+            const lane = Math.floor(Math.random() * 3);
+
+            powerups.push({
+                type: type,
+                lane: lane,
+                x: (lane - 1) * CONFIG.laneWidth,
+                y: -80,
+                z: -500,
+                floatOffset: 0
+            });
+        }
+
+        // ==================== 碰撞检测 ====================
+        function checkCollisions() {
+            const playerLane = player.currentLane;
+            const playerHeight = player.height;
+            const playerY = player.y;
+
+            if (!activePowerups.invincible.active) {
+                for (const obstacle of obstacles) {
+                    if (obstacle.lane === playerLane && obstacle.z > 0 && obstacle.z < 100) {
+                        const obstacleTop = 0;
+                        const obstacleBottom = obstacle.height;
+                        const playerTop = -playerY;
+                        const playerBottom = playerTop + playerHeight;
+
+                        let collision = false;
+
+                        if (obstacle.requiresJump) {
+                            if (playerTop < obstacleBottom) {
+                                collision = true;
+                            }
+                        } else if (obstacle.requiresSlide) {
+                            if (!player.isSliding) {
+                                collision = true;
+                            }
+                        } else if (obstacle.type === 'speedbump') {
+                            if (!player.isJumping) {
+                                collision = true;
+                            }
+                        }
+
+                        if (collision) {
+                            gameOver();
+                            return;
+                        }
+                    }
+                }
+            }
+
+            for (let i = coins.length - 1; i >= 0; i--) {
+                const coin = coins[i];
+                if (coin.lane === playerLane && coin.z > 0 && coin.z < 100) {
+                    collectCoin(coin);
+                    coins.splice(i, 1);
+                }
+            }
+
+            for (let i = powerups.length - 1; i >= 0; i--) {
+                const powerup = powerups[i];
+                if (powerup.lane === playerLane && powerup.z > 0 && powerup.z < 100) {
+                    collectPowerup(powerup);
+                    powerups.splice(i, 1);
+                }
+            }
+        }
+
+        function collectCoin(coin) {
+            const scoreMultiplier = activePowerups.doubleScore.active ? CONFIG.doubleScoreMultiplier : 1;
+            
+            collectedCoins += coin.value;
+            score += 100 * scoreMultiplier;
+
+            const now = Date.now();
+            if (now - lastCoinTime < CONFIG.comboTimeout) {
+                combo++;
+                score += combo * 10 * scoreMultiplier;
+            } else {
+                combo = 1;
+            }
+            
+            lastCoinTime = now;
+            maxCombo = Math.max(maxCombo, combo);
+
+            updateComboDisplay();
+            createParticles(
+                canvas.width / 2 + (player.currentLane - 1) * CONFIG.laneWidth,
+                canvas.height - 100 + player.y,
+                'coin'
+            );
+            playSound('coin');
+        }
+
+        function updateComboDisplay() {
+            if (combo >= 2) {
+                const comboEl = document.getElementById('comboDisplay');
+                comboEl.innerHTML = `<div class="combo-text">🔥 ${combo}连击!</div>`;
+            }
+        }
+
+        function collectPowerup(powerup) {
+            activePowerups[powerup.type] = {
+                active: true,
+                timeLeft: CONFIG.powerupDuration
+            };
+
+            const position = canvas.height / 2 + player.y;
+            createParticles(
+                canvas.width / 2 + (player.currentLane - 1) * CONFIG.laneWidth,
+                position,
+                'powerup'
+            );
+            playSound('powerup');
+        }
+
+        function updatePowerupUI() {
+            const container = document.getElementById('powerupStatus');
+            let html = '';
+
+            const powerupNames = {
+                magnet: '🧲 磁铁',
+                jetpack: '🚀 喷射背包',
+                invincible: '⭐ 无敌',
+                doubleScore: '✖️ 双倍得分'
+            };
+
+            Object.keys(activePowerups).forEach(key => {
+                if (activePowerups[key].active) {
+                    const progress = (activePowerups[key].timeLeft / CONFIG.powerupDuration) * 100;
+                    html += `
+                        <div class="powerup-active">
+                            <span>${powerupNames[key]}</span>
+                            <div class="powerup-bar">
+                                <div class="powerup-fill" style="width: ${progress}%"></div>
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+
+            container.innerHTML = html;
+        }
+
+        // ==================== 粒子系统 ====================
+        function createParticles(x, y, type) {
+            const count = type === 'crash' ? 30 : type === 'powerup' ? 20 : 10;
+            const colors = {
+                coin: ['#FFD700', '#FFA500', '#FFFF00'],
+                jump: ['#87CEEB', '#ADD8E6'],
+                land: ['#8B4513', '#A0522D'],
+                crash: ['#FF6B6B', '#FF0000', '#FF4500'],
+                powerup: ['#FF00FF', '#00FFFF', '#FFD700', '#00FF00']
+            };
+
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 10,
+                    vy: (Math.random() - 0.5) * 10 - 3,
+                    life: 1,
+                    maxLife: 1,
+                    size: 3 + Math.random() * 5,
+                    color: colors[type][Math.floor(Math.random() * colors[type].length)]
+                });
+            }
+        }
+
+        // ==================== 音效系统 ====================
+        function initAudio() {
+            if (!audioContext) {
+                try {
+                    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                } catch (e) {
+                    soundEnabled = false;
+                }
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            if (!audioContext) initAudio();
+            if (!audioContext) return;
+
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+
+            const sounds = {
+                coin: { freq: 880, duration: 0.1, type: 'sine' },
+                jump: { freq: 300, duration: 0.15, type: 'square' },
+                slide: { freq: 200, duration: 0.2, type: 'sawtooth' },
+                move: { freq: 400, duration: 0.05, type: 'sine' },
+                powerup: { freq: 660, duration: 0.3, type: 'sine' },
+                crash: { freq: 150, duration: 0.5, type: 'sawtooth' }
+            };
+
+            const sound = sounds[type] || sounds.coin;
+            
+            oscillator.type = sound.type;
+            oscillator.frequency.setValueAtTime(sound.freq, audioContext.currentTime);
+            
+            gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + sound.duration);
+
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + sound.duration);
+        }
+
+        // ==================== 渲染 ====================
+        function render() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (gameState === GameState.MENU) {
+                renderMenuBackground();
+            } else {
+                renderGame();
+            }
+        }
+
+        function renderMenuBackground() {
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#87CEEB');
+            gradient.addColorStop(1, '#E0F6FF');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const time = Date.now() / 1000;
+            for (let i = 0; i < 5; i++) {
+                const x = (time * 20 + i * 200) % (canvas.width + 100) - 50;
+                const y = 50 + i * 60;
+                drawCloud(x, y, 0.8 + i * 0.2);
+            }
+        }
+
+        function renderGame() {
+            renderSky();
+            renderBackground();
+            renderTracks();
+            renderCoins();
+            renderPowerups();
+            renderObstacles();
+            renderPlayer();
+            renderParticles();
+            renderSpeedLines();
+        }
+
+        function renderSky() {
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#1e3c72');
+            gradient.addColorStop(0.5, '#2a5298');
+            gradient.addColorStop(1, '#87CEEB');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const time = Date.now() / 5000;
+            for (let i = 0; i < 5; i++) {
+                const x = ((time * 50 + i * 300) % (canvas.width + 200)) - 100;
+                const y = 30 + i * 50;
+                drawCloud(x, y, 0.7 + i * 0.15);
+            }
+        }
+
+        function drawCloud(x, y, scale) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(scale, scale);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+            
+            ctx.beginPath();
+            ctx.arc(0, 0, 30, 0, Math.PI * 2);
+            ctx.arc(35, 0, 35, 0, Math.PI * 2);
+            ctx.arc(70, 0, 30, 0, Math.PI * 2);
+            ctx.arc(20, -20, 25, 0, Math.PI * 2);
+            ctx.arc(50, -20, 25, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.restore();
+        }
+
+        function renderBackground() {
+            const horizonY = canvas.height * 0.6;
+            const gradient = ctx.createLinearGradient(0, horizonY, 0, canvas.height);
+            gradient.addColorStop(0, '#4a6741');
+            gradient.addColorStop(1, '#2d4a25');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, horizonY, canvas.width, canvas.height - horizonY);
+
+            background.buildings.forEach(b => {
+                const perspective = 0.3;
+                const buildingY = horizonY - b.height * perspective;
+                
+                ctx.fillStyle = '#3a3a5c';
+                ctx.fillRect(b.x, buildingY, b.width, b.height * perspective);
+
+                ctx.fillStyle = '#FFD700';
+                const windowSize = 4;
+                const windowGap = 10;
+                for (let wy = buildingY + 10; wy < horizonY - 10; wy += windowGap) {
+                    for (let wx = b.x + 8; wx < b.x + b.width - 8; wx += windowGap) {
+                        if (Math.random() > 0.3) {
+                            ctx.fillRect(wx, wy, windowSize, windowSize);
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderTracks() {
+            const horizonY = canvas.height * 0.6;
+            const bottomY = canvas.height;
+            const centerX = canvas.width / 2;
+            const perspectiveStrength = 3;
+
+            ctx.save();
+            
+            const trackGradient = ctx.createLinearGradient(0, horizonY, 0, bottomY);
+            trackGradient.addColorStop(0, '#3d3d3d');
+            trackGradient.addColorStop(1, '#2a2a2a');
+            ctx.fillStyle = trackGradient;
+
+            ctx.beginPath();
+            const topLeft = centerX - CONFIG.laneWidth * 1.5 / perspectiveStrength;
+            const topRight = centerX + CONFIG.laneWidth * 1.5 / perspectiveStrength;
+            ctx.moveTo(topLeft, horizonY);
+            ctx.lineTo(topRight, horizonY);
+            ctx.lineTo(centerX + CONFIG.laneWidth * 1.5, bottomY);
+            ctx.lineTo(centerX - CONFIG.laneWidth * 1.5, bottomY);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = '#555';
+            ctx.lineWidth = 2;
+
+            for (let lane = -1; lane <= 1; lane++) {
+                ctx.beginPath();
+                const offsetTop = lane * CONFIG.laneWidth / perspectiveStrength;
+                const offsetBottom = lane * CONFIG.laneWidth;
+                ctx.moveTo(centerX + offsetTop, horizonY);
+                ctx.lineTo(centerX + offsetBottom, bottomY);
+                ctx.stroke();
+            }
+
+            const lineSpacing = 30;
+            const speedOffset = (animationFrame * gameSpeed) % lineSpacing;
+            for (let z = -lineSpacing + speedOffset; z < 800; z += lineSpacing) {
+                const perspective = getPerspective(z);
+                if (perspective < 0.05) continue;
+
+                const y = horizonY + (bottomY - horizonY) * Math.min(1, z / 800);
+                const width = CONFIG.laneWidth * 3 * perspective;
+
+                ctx.strokeStyle = `rgba(255, 255, 255, ${0.1 + perspective * 0.3})`;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(centerX - width / 2, y);
+                ctx.lineTo(centerX + width / 2, y);
+                ctx.stroke();
+            }
+
+            ctx.restore();
+        }
+
+        function getPerspective(z) {
+            const maxZ = 1000;
+            const minPerspective = 0.1;
+            const maxPerspective = 1;
+            return minPerspective + (maxPerspective - minPerspective) * (1 - z / maxZ);
+        }
+
+        function getScreenPosition(lane, z, yOffset = 0) {
+            const centerX = canvas.width / 2;
+            const horizonY = canvas.height * 0.6;
+            const bottomY = canvas.height;
+            const perspective = getPerspective(z);
+            const laneOffset = (lane - 1) * CONFIG.laneWidth * perspective;
+            const x = centerX + laneOffset;
+            const progress = Math.min(1, z / 800);
+            const baseY = horizonY + (bottomY - horizonY) * progress;
+            const y = baseY + yOffset * perspective;
+            return { x, y, perspective };
+        }
+
+        function renderCoins() {
+            coins.forEach(coin => {
+                if (coin.z < -100) return;
+                
+                const pos = getScreenPosition(coin.lane, coin.z, coin.y);
+                const size = 20 * pos.perspective;
+
+                ctx.save();
+                ctx.translate(pos.x, pos.y);
+
+                const rotation = Math.sin(coin.rotation) * 0.5 + 0.5;
+                ctx.scale(rotation, 1);
+
+                const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, size);
+                gradient.addColorStop(0, '#FFFF00');
+                gradient.addColorStop(0.5, '#FFD700');
+                gradient.addColorStop(1, '#FFA500');
+
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(0, 0, size, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = '#DAA520';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.fillStyle = '#DAA520';
+                ctx.font = `bold ${size}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('$', 0, 2);
+
+                ctx.restore();
+            });
+        }
+
+        function renderPowerups() {
+            powerups.forEach(powerup => {
+                if (powerup.z < -100) return;
+
+                const pos = getScreenPosition(powerup.lane, powerup.z, powerup.y);
+                const floatY = Math.sin(powerup.floatOffset) * 10;
+                const size = 30 * pos.perspective;
+
+                ctx.save();
+                ctx.translate(pos.x, pos.y + floatY);
+
+                ctx.shadowColor = getPowerupGlowColor(powerup.type);
+                ctx.shadowBlur = 20;
+
+                const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, size);
+                gradient.addColorStop(0, getPowerupColor(powerup.type));
+                gradient.addColorStop(1, getPowerupDarkColor(powerup.type));
+
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(0, 0, size, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = 'white';
+                ctx.font = `bold ${size}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(getPowerupIcon(powerup.type), 0, 2);
+
+                ctx.restore();
+            });
+        }
+
+        function getPowerupColor(type) {
+            const colors = {
+                magnet: '#FF69B4',
+                jetpack: '#00BFFF',
+                invincible: '#FFD700',
+                doubleScore: '#32CD32'
+            };
+            return colors[type] || '#FFFFFF';
+        }
+
+        function getPowerupDarkColor(type) {
+            const colors = {
+                magnet: '#C71585',
+                jetpack: '#0066CC',
+                invincible: '#B8860B',
+                doubleScore: '#228B22'
+            };
+            return colors[type] || '#AAAAAA';
+        }
+
+        function getPowerupGlowColor(type) {
+            const colors = {
+                magnet: 'rgba(255, 105, 180, 0.8)',
+                jetpack: 'rgba(0, 191, 255, 0.8)',
+                invincible: 'rgba(255, 215, 0, 0.8)',
+                doubleScore: 'rgba(50, 205, 50, 0.8)'
+            };
+            return colors[type] || 'rgba(255, 255, 255, 0.8)';
+        }
+
+        function getPowerupIcon(type) {
+            const icons = {
+                magnet: '🧲',
+                jetpack: '🚀',
+                invincible: '⭐',
+                doubleScore: '✖'
+            };
+            return icons[type] || '?';
+        }
+
+        function renderObstacles() {
+            obstacles.forEach(obstacle => {
+                if (obstacle.z < -100) return;
+
+                const pos = getScreenPosition(obstacle.lane, obstacle.z);
+                const width = obstacle.width * pos.perspective;
+                const height = obstacle.height * pos.perspective;
+
+                ctx.save();
+                ctx.translate(pos.x, pos.y);
+
+                switch(obstacle.type) {
+                    case 'barrier':
+                        drawBarrier(width, height);
+                        break;
+                    case 'train':
+                        drawTrain(width, height, obstacle.animation);
+                        break;
+                    case 'tunnel':
+                        drawTunnel(width, height);
+                        break;
+                    case 'speedbump':
+                        drawSpeedbump(width, height);
+                        break;
+                }
+
+                ctx.restore();
+            });
+        }
+
+        function drawBarrier(width, height) {
+            const gradient = ctx.createLinearGradient(-width/2, -height, -width/2, 0);
+            gradient.addColorStop(0, '#FF4444');
+            gradient.addColorStop(0.5, '#FF6666');
+            gradient.addColorStop(1, '#FF4444');
+
+            ctx.fillStyle = gradient;
+            ctx.fillRect(-width/2, -height, width, height);
+
+            ctx.fillStyle = '#FFFFFF';
+            const stripeHeight = height / 6;
+            for (let i = 0; i < 6; i++) {
+                if (i % 2 === 1) {
+                    ctx.fillRect(-width/2, -height + i * stripeHeight, width, stripeHeight);
+                }
+            }
+
+            ctx.strokeStyle = '#8B0000';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(-width/2, -height, width, height);
+
+            ctx.fillStyle = '#FFFF00';
+            ctx.font = `bold ${height/3}px Arial`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('⚠', 0, -height/2);
+        }
+
+        function drawTrain(width, height, animation) {
+            const gradient = ctx.createLinearGradient(-width/2, -height, -width/2, 0);
+            gradient.addColorStop(0, '#1E90FF');
+            gradient.addColorStop(0.3, '#4169E1');
+            gradient.addColorStop(1, '#00008B');
+
+            ctx.fillStyle = gradient;
+            ctx.fillRect(-width/2, -height, width, height);
+
+            ctx.fillStyle = '#87CEEB';
+            const windowSize = width / 4;
+            ctx.fillRect(-width/3, -height * 0.7, windowSize, windowSize);
+            ctx.fillRect(width/3 - windowSize, -height * 0.7, windowSize, windowSize);
+
+            ctx.fillStyle = '#FFD700';
+            const headlightY = -height * 0.2;
+            ctx.beginPath();
+            ctx.arc(-width/4, headlightY, width/10, 0, Math.PI * 2);
+            ctx.arc(width/4, headlightY, width/10, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#2F4F4F';
+            ctx.fillRect(-width/2 - width/10, -height, width/10, height);
+            ctx.fillRect(width/2, -height, width/10, height);
+
+            ctx.strokeStyle = '#FFFF00';
+            ctx.lineWidth = 2;
+            const stripeY = -height * 0.4;
+            ctx.beginPath();
+            ctx.moveTo(-width/2, stripeY);
+            ctx.lineTo(width/2, stripeY);
+            ctx.stroke();
+        }
+
+        function drawTunnel(width, height) {
+            ctx.fillStyle = '#4a4a4a';
+            ctx.fillRect(-width/2 - 10, -height - 60, width + 20, 60);
+            ctx.fillRect(-width/2 - 10, 0, width + 20, 30);
+
+            ctx.fillStyle = '#8B4513';
+            ctx.fillRect(-width/2 - 5, -height - 50, 10, 80);
+            ctx.fillRect(width/2 - 5, -height - 50, 10, 80);
+            ctx.fillRect(-width/2 - 5, -height - 50, width + 10, 10);
+
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(-width/2, -height, width, height);
+
+            const gradient = ctx.createRadialGradient(0, -height/2, 0, 0, -height/2, width/2);
+            gradient.addColorStop(0, 'rgba(255, 255, 0, 0.3)');
+            gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(-width/2, -height, width, height);
+        }
+
+        function drawSpeedbump(width, height) {
+            ctx.fillStyle = '#808080';
+            ctx.beginPath();
+            ctx.moveTo(-width/2, 0);
+            ctx.lineTo(-width/2 + width/6, -height);
+            ctx.lineTo(width/2 - width/6, -height);
+            ctx.lineTo(width/2, 0);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#FFFF00';
+            ctx.fillRect(-width/3, -height * 0.7, width * 0.1, height * 0.5);
+            ctx.fillRect(0, -height * 0.7, width * 0.1, height * 0.5);
+            ctx.fillRect(width/3 - width * 0.1, -height * 0.7, width * 0.1, height * 0.5);
+
+            ctx.strokeStyle = '#555';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+        }
+
+        function renderPlayer() {
+            if (!player) return;
+
+            const baseY = canvas.height - 100;
+            const x = player.x;
+            const y = baseY + player.y;
+            const width = player.width;
+            const height = player.height;
+
+            ctx.save();
+            ctx.translate(x, y);
+
+            if (activePowerups.invincible.active) {
+                ctx.shadowColor = 'rgba(255, 215, 0, 0.8)';
+                ctx.shadowBlur = 30;
+            }
+
+            if (activePowerups.jetpack.active) {
+                drawJetpackFlames(width, height);
+            }
+
+            if (player.isSliding) {
+                drawSlidingPlayer(width, height);
+            } else if (player.isJumping) {
+                drawJumpingPlayer(width, height);
+            } else {
+                drawRunningPlayer(width, height);
+            }
+
+            ctx.restore();
+        }
+
+        function drawRunningPlayer(width, height) {
+            const runCycle = Math.sin(player.animationFrame * 10) * 0.3;
+
+            const gradient = ctx.createLinearGradient(-width/4, -height, -width/4, -height/2);
+            gradient.addColorStop(0, '#4169E1');
+            gradient.addColorStop(1, '#1E90FF');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(-width/4, -height, width/2, height/2);
+
+            ctx.fillStyle = '#FFDAB9';
+            ctx.beginPath();
+            ctx.arc(0, -height + height/6, height/6, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#8B4513';
+            ctx.beginPath();
+            ctx.arc(0, -height + height/8, height/7, Math.PI, 0);
+            ctx.fill();
+
+            ctx.fillStyle = '#000';
+            ctx.beginPath();
+            ctx.arc(-width/10, -height + height/6, 2, 0, Math.PI * 2);
+            ctx.arc(width/10, -height + height/6, 2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#4169E1';
+            ctx.save();
+            ctx.translate(-width/3, -height + height/3);
+            ctx.rotate(runCycle * 0.5);
+            ctx.fillRect(-width/8, 0, width/4, height/4);
+            ctx.restore();
+
+            ctx.save();
+            ctx.translate(width/3, -height + height/3);
+            ctx.rotate(-runCycle * 0.5);
+            ctx.fillRect(-width/8, 0, width/4, height/4);
+            ctx.restore();
+
+            ctx.fillStyle = '#2F4F4F';
+            ctx.save();
+            ctx.translate(-width/6, -height/2);
+            ctx.rotate(runCycle);
+            ctx.fillRect(-width/8, 0, width/4, height/3);
+            ctx.restore();
+
+            ctx.save();
+            ctx.translate(width/6, -height/2);
+            ctx.rotate(-runCycle);
+            ctx.fillRect(-width/8, 0, width/4, height/3);
+            ctx.restore();
+
+            ctx.fillStyle = '#8B4513';
+            ctx.save();
+            ctx.translate(-width/6, -height/2 + runCycle * height/4);
+            ctx.fillRect(-width/6, 0, width/3, height/8);
+            ctx.restore();
+
+            ctx.save();
+            ctx.translate(width/6, -height/2 - runCycle * height/4);
+            ctx.fillRect(-width/6, 0, width/3, height/8);
+            ctx.restore();
+        }
+
+        function drawJumpingPlayer(width, height) {
+            const gradient = ctx.createLinearGradient(-width/4, -height, -width/4, -height/2);
+            gradient.addColorStop(0, '#4169E1');
+            gradient.addColorStop(1, '#1E90FF');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(-width/4, -height, width/2, height/2);
+
+            ctx.fillStyle = '#FFDAB9';
+            ctx.beginPath();
+            ctx.arc(0, -height + height/6, height/6, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#8B4513';
+            ctx.beginPath();
+            ctx.arc(0, -height + height/8, height/7, Math.PI, 0);
+            ctx.fill();
+
+            ctx.fillStyle = '#000';
+            ctx.beginPath();
+            ctx.arc(-width/10, -height + height/6, 2, 0, Math.PI * 2);
+            ctx.arc(width/10, -height + height/6, 2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#4169E1';
+            ctx.fillRect(-width/3, -height + height/2, width/5, height/4);
+            ctx.fillRect(width/3 - width/5, -height + height/2, width/5, height/4);
+
+            ctx.fillStyle = '#2F4F4F';
+            ctx.fillRect(-width/4, -height/2, width/6, height/4);
+            ctx.fillRect(width/4 - width/6, -height/2, width/6, height/4);
+
+            ctx.fillStyle = '#8B4513';
+            ctx.fillRect(-width/4 - width/12, -height/2 + height/4, width/6, height/8);
+            ctx.fillRect(width/4 - width/6, -height/2 + height/4, width/6, height/8);
+        }
+
+        function drawSlidingPlayer(width, height) {
+            const gradient = ctx.createLinearGradient(-width/2, -height, -width/2, 0);
+            gradient.addColorStop(0, '#4169E1');
+            gradient.addColorStop(1, '#1E90FF');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(-width/2, -height, width, height);
+
+            ctx.fillStyle = '#FFDAB9';
+            ctx.beginPath();
+            ctx.arc(-width/3, -height/2, height/3, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#8B4513';
+            ctx.beginPath();
+            ctx.arc(-width/3, -height/2, height/3, Math.PI, 0);
+            ctx.fill();
+
+            ctx.fillStyle = '#000';
+            ctx.beginPath();
+            ctx.arc(-width/3 - width/15, -height/2, 2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#2F4F4F';
+            ctx.fillRect(width/4, -height/3, width/4, height/3);
+        }
+
+        function drawJetpackFlames(width, height) {
+            const flameCount = 5;
+            const time = Date.now() / 100;
+
+            for (let i = 0; i < flameCount; i++) {
+                const flameX = (i - flameCount/2 + 0.5) * width / flameCount;
+                const flameHeight = height * 0.3 + Math.sin(time + i) * 10;
+                
+                const gradient = ctx.createLinearGradient(flameX, 0, flameX, flameHeight);
+                gradient.addColorStop(0, '#FFFFFF');
+                gradient.addColorStop(0.3, '#FFFF00');
+                gradient.addColorStop(0.6, '#FF6600');
+                gradient.addColorStop(1, 'rgba(255, 0, 0, 0)');
+
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.moveTo(flameX - width/20, 0);
+                ctx.quadraticCurveTo(flameX + Math.sin(time + i) * 5, flameHeight/2, flameX, flameHeight);
+                ctx.quadraticCurveTo(flameX + Math.cos(time + i) * 5, flameHeight/2, flameX + width/20, 0);
+                ctx.closePath();
+                ctx.fill();
+            }
+        }
+
+        function renderParticles() {
+            particles.forEach(p => {
+                const alpha = p.life / p.maxLife;
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+        }
+
+        function renderSpeedLines() {
+            if (gameSpeed < 8) return;
+
+            const intensity = (gameSpeed - 8) / (CONFIG.maxSpeed - 8);
+            ctx.globalAlpha = intensity * 0.3;
+
+            for (let i = 0; i < 10; i++) {
+                const x = Math.random() * canvas.width;
+                const y = Math.random() * canvas.height;
+                const length = 50 + Math.random() * 100;
+                
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+                ctx.lineTo(x, y + length);
+                ctx.stroke();
+            }
+
+            ctx.globalAlpha = 1;
+        }
+
+        function updateHUD() {
+            document.getElementById('distanceDisplay').textContent = Math.floor(distance);
+            document.getElementById('scoreDisplay').textContent = Math.floor(score);
+            document.getElementById('coinDisplay').textContent = collectedCoins;
+        }
+
+        init();
+    </script>
+</body>
+</html>
