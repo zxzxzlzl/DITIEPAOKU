@@ -645,7 +645,8 @@
         // ==================== 玩家控制 ====================
         function moveLeft() {
             if (player && player.currentLane > 0 && !player.isSwitchingLanes) {
-                player.targetLane = player.currentLane - 1;
+                player.currentLane = player.currentLane - 1;
+                player.targetLane = player.currentLane;
                 player.isSwitchingLanes = true;
                 playSound('move');
             }
@@ -653,7 +654,8 @@
 
         function moveRight() {
             if (player && player.currentLane < 2 && !player.isSwitchingLanes) {
-                player.targetLane = player.currentLane + 1;
+                player.currentLane = player.currentLane + 1;
+                player.targetLane = player.currentLane;
                 player.isSwitchingLanes = true;
                 playSound('move');
             }
@@ -665,7 +667,8 @@
                 player.jumpStartTime = Date.now();
                 player.velocityY = -CONFIG.jumpHeight;
                 playSound('jump');
-                createParticles(player.x, player.y + player.height, 'jump');
+                const screenY = canvas.height - 100;
+                createParticles(player.x, screenY, 'jump');
             }
         }
 
@@ -763,14 +766,19 @@
         }
 
         function gameOver() {
+            if (gameState !== GameState.PLAYING) return;
+            
             gameState = GameState.GAME_OVER;
             
             playSound('crash');
-            createParticles(player.x, player.y, 'crash');
+            if (player) {
+                const screenY = canvas.height - 100 + player.y;
+                createParticles(player.x, screenY, 'crash');
+            }
 
             const isNewRecord = score > highScore;
             if (isNewRecord) {
-                highScore = score;
+                highScore = Math.floor(score);
                 saveHighScore();
                 updateMenuHighScore();
             }
@@ -982,7 +990,27 @@
         function spawnObstacle() {
             const types = ['barrier', 'train', 'tunnel', 'speedbump'];
             const type = types[Math.floor(Math.random() * types.length)];
-            const lane = Math.floor(Math.random() * 3);
+            
+            const nearbyObstacles = obstacles.filter(o => o.z > -800 && o.z < -200);
+            const occupiedLanes = new Set(nearbyObstacles.map(o => o.lane));
+            
+            const availableLanes = [];
+            for (let lane = 0; lane < 3; lane++) {
+                if (!occupiedLanes.has(lane)) {
+                    availableLanes.push(lane);
+                }
+            }
+            
+            let lane;
+            if (availableLanes.length === 0) {
+                return;
+            } else if (availableLanes.length === 1) {
+                const allLanes = [0, 1, 2];
+                const otherLanes = allLanes.filter(l => l !== availableLanes[0]);
+                lane = otherLanes[Math.floor(Math.random() * otherLanes.length)];
+            } else {
+                lane = availableLanes[Math.floor(Math.random() * availableLanes.length)];
+            }
 
             obstacles.push({
                 type: type,
@@ -1045,45 +1073,32 @@
 
         // ==================== 碰撞检测 ====================
         function checkCollisions() {
+            if (!player) return;
+
+            const playerBounds = getPlayerBounds();
             const playerLane = player.currentLane;
-            const playerHeight = player.height;
-            const playerY = player.y;
 
             if (!activePowerups.invincible.active) {
                 for (const obstacle of obstacles) {
-                    if (obstacle.lane === playerLane && obstacle.z > 0 && obstacle.z < 100) {
-                        const obstacleTop = 0;
-                        const obstacleBottom = obstacle.height;
-                        const playerTop = -playerY;
-                        const playerBottom = playerTop + playerHeight;
+                    if (obstacle.lane !== playerLane) continue;
+                    
+                    if (!isInCollisionZone(obstacle.z)) continue;
 
-                        let collision = false;
-
-                        if (obstacle.requiresJump) {
-                            if (playerTop < obstacleBottom) {
-                                collision = true;
-                            }
-                        } else if (obstacle.requiresSlide) {
-                            if (!player.isSliding) {
-                                collision = true;
-                            }
-                        } else if (obstacle.type === 'speedbump') {
-                            if (!player.isJumping) {
-                                collision = true;
-                            }
-                        }
-
-                        if (collision) {
-                            gameOver();
-                            return;
-                        }
+                    const obstacleBounds = getObstacleWorldBounds(obstacle);
+                    
+                    if (checkHeightCollision(playerBounds, obstacleBounds)) {
+                        gameOver();
+                        return;
                     }
                 }
             }
 
+            const collectZoneMin = -20;
+            const collectZoneMax = 80;
+
             for (let i = coins.length - 1; i >= 0; i--) {
                 const coin = coins[i];
-                if (coin.lane === playerLane && coin.z > 0 && coin.z < 100) {
+                if (coin.lane === playerLane && coin.z > collectZoneMin && coin.z < collectZoneMax) {
                     collectCoin(coin);
                     coins.splice(i, 1);
                 }
@@ -1091,7 +1106,7 @@
 
             for (let i = powerups.length - 1; i >= 0; i--) {
                 const powerup = powerups[i];
-                if (powerup.lane === playerLane && powerup.z > 0 && powerup.z < 100) {
+                if (powerup.lane === playerLane && powerup.z > collectZoneMin && powerup.z < collectZoneMax) {
                     collectPowerup(powerup);
                     powerups.splice(i, 1);
                 }
@@ -1137,9 +1152,9 @@
                 timeLeft: CONFIG.powerupDuration
             };
 
-            const position = canvas.height / 2 + player.y;
+            const position = canvas.height - 100 + player.y;
             createParticles(
-                canvas.width / 2 + (player.currentLane - 1) * CONFIG.laneWidth,
+                player.x,
                 position,
                 'powerup'
             );
@@ -1401,6 +1416,97 @@
             const minPerspective = 0.1;
             const maxPerspective = 1;
             return minPerspective + (maxPerspective - minPerspective) * (1 - z / maxZ);
+        }
+
+        function getLaneCenterX(lane) {
+            const centerX = canvas.width / 2;
+            const laneOffset = (lane - 1) * CONFIG.laneWidth;
+            return centerX + laneOffset;
+        }
+
+        function getLaneBounds(lane) {
+            const centerX = getLaneCenterX(lane);
+            const halfLaneWidth = CONFIG.laneWidth / 2;
+            return {
+                left: centerX - halfLaneWidth,
+                right: centerX + halfLaneWidth,
+                center: centerX
+            };
+        }
+
+        function getPlayerBounds() {
+            const baseY = canvas.height - 100;
+            const playerWorldY = player.y;
+            const playerHeight = player.height;
+            
+            return {
+                lane: player.currentLane,
+                centerX: getLaneCenterX(player.currentLane),
+                worldY: playerWorldY,
+                footY: playerWorldY,
+                headY: playerWorldY - playerHeight,
+                height: playerHeight,
+                isJumping: player.isJumping,
+                isSliding: player.isSliding,
+                jumpProgress: player.isJumping ? 
+                    Math.sin((Date.now() - player.jumpStartTime) / CONFIG.jumpDuration * Math.PI) : 0
+            };
+        }
+
+        function getObstacleWorldBounds(obstacle) {
+            return {
+                lane: obstacle.lane,
+                type: obstacle.type,
+                z: obstacle.z,
+                footY: 0,
+                headY: -obstacle.height,
+                height: obstacle.height,
+                requiresJump: obstacle.requiresJump,
+                requiresSlide: obstacle.requiresSlide,
+                width: obstacle.width
+            };
+        }
+
+        function isInCollisionZone(obstacleZ) {
+            return obstacleZ >= 0 && obstacleZ <= 60;
+        }
+
+        function checkHeightCollision(playerBounds, obstacleBounds) {
+            const playerFootY = playerBounds.footY;
+            const playerHeadY = playerBounds.headY;
+            const obstacleFootY = obstacleBounds.footY;
+            const obstacleHeadY = obstacleBounds.headY;
+            
+            if (obstacleBounds.requiresJump) {
+                const playerBottom = Math.max(playerFootY, playerHeadY);
+                const playerTop = Math.min(playerFootY, playerHeadY);
+                const obstacleTop = obstacleHeadY;
+                
+                if (player.isJumping) {
+                    const jumpHeight = -player.y;
+                    const obstacleHeight = obstacleBounds.height;
+                    return jumpHeight < obstacleHeight * 0.7;
+                }
+                
+                return true;
+            }
+            
+            if (obstacleBounds.requiresSlide) {
+                if (player.isSliding) {
+                    return false;
+                }
+                return true;
+            }
+            
+            if (obstacleBounds.type === 'speedbump') {
+                if (player.isJumping) {
+                    const jumpHeight = -player.y;
+                    return jumpHeight < 10;
+                }
+                return true;
+            }
+            
+            return false;
         }
 
         function getScreenPosition(lane, z, yOffset = 0) {
