@@ -370,6 +370,23 @@
             <div>
                 <h1>🚇 地铁跑酷</h1>
                 <p class="subtitle">Subway Runner</p>
+                
+                <div style="background: rgba(0,0,0,0.5); border-radius: 15px; padding: 20px; margin: 20px 0; text-align: left; color: #FFF;">
+                    <h3 style="color: #FFD700; margin-bottom: 10px;">🎮 游戏玩法</h3>
+                    <p style="margin: 5px 0; font-size: 0.95em;">三条彩色跑道：左蓝 - 中绿 - 右红</p>
+                    <p style="margin: 5px 0; font-size: 0.95em;">← → 或 A D：切换跑道</p>
+                    <p style="margin: 5px 0; font-size: 0.95em;">↑ W 空格：跳跃（躲避高障碍）</p>
+                    <p style="margin: 5px 0; font-size: 0.95em;">↓ S：滑行（躲避隧道）</p>
+                    
+                    <h3 style="color: #FFD700; margin: 15px 0 10px 0;">⚠️ 障碍物说明</h3>
+                    <p style="margin: 5px 0; font-size: 0.95em;">🚧 路障/🚂 火车：需要跳跃</p>
+                    <p style="margin: 5px 0; font-size: 0.95em;">🚇 隧道：需要滑行</p>
+                    <p style="margin: 5px 0; font-size: 0.95em;">⚠️ 减速带：需要跳跃</p>
+                    
+                    <h3 style="color: #FFD700; margin: 15px 0 10px 0;">💎 道具</h3>
+                    <p style="margin: 5px 0; font-size: 0.95em;">🧲磁铁 🚀喷射背包 ⭐无敌 ✖双倍得分</p>
+                </div>
+
                 <button class="menu-btn" id="startBtn">开始游戏</button>
                 <div id="highScoreDisplay">🏆 最高分: <span id="menuHighScore">0</span></div>
             </div>
@@ -441,7 +458,7 @@
 
         <!-- 操作说明 -->
         <div class="controls-info" id="controlsInfo">
-            💡 键盘: 方向键/WSAD移动 | 空格跳跃 | ↓滑行 | ESC暂停
+            ← → 或 A D: 切换跑道 | ↑ W 空格: 跳跃 | ↓ S: 滑行 | ESC P: 暂停
         </div>
     </div>
 
@@ -593,13 +610,24 @@
                         e.preventDefault();
                         break;
                     case 'Escape':
+                    case 'KeyP':
                         pauseGame();
                         break;
                 }
-            } else if (gameState === GameState.PAUSED && e.code === 'Escape') {
-                resumeGame();
+            } else if (gameState === GameState.PAUSED) {
+                if (e.code === 'Escape' || e.code === 'KeyP') {
+                    resumeGame();
+                } else if (e.code === 'KeyR') {
+                    startGame();
+                }
             } else if (gameState === GameState.MENU && (e.code === 'Space' || e.code === 'Enter')) {
                 startGame();
+            } else if (gameState === GameState.GAME_OVER) {
+                if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyR') {
+                    startGame();
+                } else if (e.code === 'Escape') {
+                    goToMenu();
+                }
             }
         }
 
@@ -991,7 +1019,7 @@
             const types = ['barrier', 'train', 'tunnel', 'speedbump'];
             const type = types[Math.floor(Math.random() * types.length)];
             
-            const nearbyObstacles = obstacles.filter(o => o.z > -800 && o.z < -200);
+            const nearbyObstacles = obstacles.filter(o => o.z > -1200 && o.z < -300);
             const occupiedLanes = new Set(nearbyObstacles.map(o => o.lane));
             
             const availableLanes = [];
@@ -1005,23 +1033,23 @@
             if (availableLanes.length === 0) {
                 return;
             } else if (availableLanes.length === 1) {
-                const allLanes = [0, 1, 2];
-                const otherLanes = allLanes.filter(l => l !== availableLanes[0]);
-                lane = otherLanes[Math.floor(Math.random() * otherLanes.length)];
+                lane = availableLanes[0];
             } else {
                 lane = availableLanes[Math.floor(Math.random() * availableLanes.length)];
             }
 
-            obstacles.push({
+            const obstacle = {
                 type: type,
                 lane: lane,
-                z: -500,
+                z: -1000,
                 width: getObstacleWidth(type),
                 height: getObstacleHeight(type),
-                requiresJump: type === 'barrier' || type === 'train',
+                requiresJump: type === 'barrier' || type === 'train' || type === 'speedbump',
                 requiresSlide: type === 'tunnel',
                 animation: 0
-            });
+            };
+
+            obstacles.push(obstacle);
         }
 
         function getObstacleWidth(type) {
@@ -1049,7 +1077,7 @@
                     lane: lane,
                     x: (lane - 1) * CONFIG.laneWidth,
                     y: Math.random() > 0.5 ? 0 : -50 - Math.random() * 50,
-                    z: -500 - i * 100,
+                    z: -900 - i * 100,
                     rotation: 0,
                     value: 1
                 });
@@ -1066,7 +1094,7 @@
                 lane: lane,
                 x: (lane - 1) * CONFIG.laneWidth,
                 y: -80,
-                z: -500,
+                z: -900,
                 floatOffset: 0
             });
         }
@@ -1357,55 +1385,91 @@
         }
 
         function renderTracks() {
-            const horizonY = canvas.height * 0.6;
+            const horizonY = canvas.height * 0.55;
             const bottomY = canvas.height;
             const centerX = canvas.width / 2;
-            const perspectiveStrength = 3;
+            const perspectiveStrength = 4;
 
             ctx.save();
-            
-            const trackGradient = ctx.createLinearGradient(0, horizonY, 0, bottomY);
-            trackGradient.addColorStop(0, '#3d3d3d');
-            trackGradient.addColorStop(1, '#2a2a2a');
-            ctx.fillStyle = trackGradient;
 
-            ctx.beginPath();
-            const topLeft = centerX - CONFIG.laneWidth * 1.5 / perspectiveStrength;
-            const topRight = centerX + CONFIG.laneWidth * 1.5 / perspectiveStrength;
-            ctx.moveTo(topLeft, horizonY);
-            ctx.lineTo(topRight, horizonY);
-            ctx.lineTo(centerX + CONFIG.laneWidth * 1.5, bottomY);
-            ctx.lineTo(centerX - CONFIG.laneWidth * 1.5, bottomY);
-            ctx.closePath();
-            ctx.fill();
+            const laneColors = [
+                { main: '#1a3a5c', light: '#2a4a6c', border: '#4a9eff' },
+                { main: '#1a4a3c', light: '#2a5a4c', border: '#4aff9e' },
+                { main: '#5c1a3a', light: '#6c2a4a', border: '#ff4a9e' }
+            ];
 
-            ctx.strokeStyle = '#555';
-            ctx.lineWidth = 2;
+            for (let laneIndex = 0; laneIndex < 3; laneIndex++) {
+                const lane = laneIndex - 1;
+                const color = laneColors[laneIndex];
+                
+                const perspectiveTop = 1 / perspectiveStrength;
+                const perspectiveBottom = 1;
+                
+                const topLeft = centerX + (lane - 0.5) * CONFIG.laneWidth * perspectiveTop;
+                const topRight = centerX + (lane + 0.5) * CONFIG.laneWidth * perspectiveTop;
+                const bottomLeft = centerX + (lane - 0.5) * CONFIG.laneWidth * perspectiveBottom;
+                const bottomRight = centerX + (lane + 0.5) * CONFIG.laneWidth * perspectiveBottom;
 
-            for (let lane = -1; lane <= 1; lane++) {
+                const laneGradient = ctx.createLinearGradient(0, horizonY, 0, bottomY);
+                laneGradient.addColorStop(0, color.light);
+                laneGradient.addColorStop(1, color.main);
+                ctx.fillStyle = laneGradient;
+
                 ctx.beginPath();
-                const offsetTop = lane * CONFIG.laneWidth / perspectiveStrength;
-                const offsetBottom = lane * CONFIG.laneWidth;
-                ctx.moveTo(centerX + offsetTop, horizonY);
-                ctx.lineTo(centerX + offsetBottom, bottomY);
+                ctx.moveTo(topLeft, horizonY);
+                ctx.lineTo(topRight, horizonY);
+                ctx.lineTo(bottomRight, bottomY);
+                ctx.lineTo(bottomLeft, bottomY);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = color.border;
+                ctx.lineWidth = 3;
                 ctx.stroke();
             }
 
-            const lineSpacing = 30;
-            const speedOffset = (animationFrame * gameSpeed) % lineSpacing;
-            for (let z = -lineSpacing + speedOffset; z < 800; z += lineSpacing) {
+            const lineSpacing = 40;
+            const speedOffset = (animationFrame * gameSpeed * 0.5) % lineSpacing;
+            
+            for (let z = -lineSpacing + speedOffset; z < 900; z += lineSpacing) {
                 const perspective = getPerspective(z);
-                if (perspective < 0.05) continue;
+                if (perspective < 0.08) continue;
 
-                const y = horizonY + (bottomY - horizonY) * Math.min(1, z / 800);
-                const width = CONFIG.laneWidth * 3 * perspective;
+                const y = horizonY + (bottomY - horizonY) * Math.min(1, z / 900);
+                
+                for (let laneIndex = 0; laneIndex < 3; laneIndex++) {
+                    const lane = laneIndex - 1;
+                    const color = laneColors[laneIndex];
+                    const laneCenter = centerX + lane * CONFIG.laneWidth * perspective;
+                    const dashWidth = CONFIG.laneWidth * perspective * 0.6;
 
-                ctx.strokeStyle = `rgba(255, 255, 255, ${0.1 + perspective * 0.3})`;
-                ctx.lineWidth = 1;
+                    ctx.strokeStyle = color.border;
+                    ctx.lineWidth = 2;
+                    ctx.globalAlpha = 0.6;
+                    ctx.beginPath();
+                    ctx.moveTo(laneCenter - dashWidth / 2, y);
+                    ctx.lineTo(laneCenter + dashWidth / 2, y);
+                    ctx.stroke();
+                    ctx.globalAlpha = 1;
+                }
+            }
+
+            if (player && gameState === GameState.PLAYING) {
+                const currentLane = player.currentLane;
+                const color = laneColors[currentLane];
+                
+                const indicatorY = canvas.height - 50;
+                const laneCenter = getLaneCenterX(currentLane);
+                
+                ctx.fillStyle = color.border;
+                ctx.globalAlpha = 0.5;
                 ctx.beginPath();
-                ctx.moveTo(centerX - width / 2, y);
-                ctx.lineTo(centerX + width / 2, y);
-                ctx.stroke();
+                ctx.moveTo(laneCenter - 20, indicatorY);
+                ctx.lineTo(laneCenter, indicatorY - 15);
+                ctx.lineTo(laneCenter + 20, indicatorY);
+                ctx.closePath();
+                ctx.fill();
+                ctx.globalAlpha = 1;
             }
 
             ctx.restore();
